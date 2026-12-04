@@ -1,31 +1,35 @@
-# OMyFish — Architecture Showcase
+# OMyFish
 
-**OMyFish** is an AI fishing companion for anglers in Quebec: *when* to fish (an explainable 6-factor Bite Score forecast), *what* you caught (photo species identification), and *what the rules are* where you're standing (zone catch limits and mercury consumption advisories).
+An iPhone app for anglers in Québec: **what's allowed today** where you are, **where** to fish from the bank or by boat, and **when**. French first. Launching at the fishing opener, May 2027. → <https://omyfish.app>
 
-> Production source code is private (upcoming iOS App Store product). This repository publishes the architecture, diagrams, API contracts, deployment design and selected code samples. Full source access is available on request.
+The source is private until launch. This repository shows the decisions behind it.
 
-**Live demo:** <https://huggingface.co/spaces/fenghebonjour/omyfish>
+## Three problems, and how they were solved
 
-## What's here
+| | Case | Shows |
+|---|---|---|
+| 1 | [The chatbot said "6 walleye" on a day walleye was closed](cases/rules-not-llm.md) | Where *not* to use an LLM: rules are computed by code, and the LLM only writes the prose |
+| 2 | ["No GPS signal" next to the blue dot](cases/stale-location-race.md) | Debugging a race: measure first, then prove the fix under the worst case |
+| 3 | [Not losing an event, in Java and in .NET](cases/outbox-java-dotnet.md) | One guarantee, two ecosystems: a hand-written outbox relay vs. MassTransit, and when to choose each |
 
-| Path | Contents |
-|---|---|
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | System design: C4 context, container and component diagrams, event flows, data model, security, key decisions and trade-offs |
-| [`openapi/`](openapi/) | OpenAPI 3 specs exported from the running services |
-| [`deploy/`](deploy/) | Production Docker Compose topology, reverse proxy config and environment template |
-| [`samples/`](samples/) | Code excerpts: hexagonal ports and adapters, transactional outbox, idempotent RabbitMQ consumer |
+## How it's built
 
-## Stack at a glance
+One developer, with an AI pair (Claude Code) writing much of the code. Code is cheap now; my work is deciding what to build, what not to build, and whether the result is right:
 
-- **Backend:** Java 21 / Spring Boot 3 microservices (hexagonal architecture), Spring Cloud Gateway
-- **AI service:** Python / FastAPI, PyTorch (EfficientNet-B3 classifier with a CLIP zero-shot fallback), weather and solunar forecasting, a Groq-backed retrieval Q&A over Quebec regulations
-- **Data:** PostgreSQL + PostGIS, MongoDB (species catalog), MinIO/S3 (images), Redis (catalog cache)
-- **Messaging:** RabbitMQ quorum queues for domain events, Kafka for the ordered shop-order ledger
-- **Clients:** Next.js web app, native SwiftUI iOS app
-- **Quality:** JUnit 5 unit tests plus Testcontainers integration tests against real Postgres and RabbitMQ in CI
+- **A bug's cause is confirmed before it's fixed**, with logs or a failing test, never a guess.
+- **One change per pull request**, tests run before each one, reviewed and merged by me.
+- **The checks don't come from the AI:** official sources for rules, real devices for behaviour, real databases and brokers in tests.
 
-The same domain was also built as a .NET 10 Clean Architecture/CQRS system and a Django monolith, all against one API contract. This repo documents the Java system, which is the production engine.
+## The pieces
 
-## Notice
+- **iOS app:** Swift, SwiftUI, MapKit. The product.
+- **AI service:** Python, FastAPI. The rules engine, the 14-day forecast, fish ID, public fishing spots.
+- **Backend:** Java 21, Spring Boot, RabbitMQ, PostGIS. Accounts, catch log, gateway. The same API contract is also implemented in .NET 10 and Django, for comparison.
 
-© OMyFish. All rights reserved. This repository is published for review purposes only. No license is granted to use, copy or redistribute its contents.
+## Reference
+
+[`ARCHITECTURE.md`](ARCHITECTURE.md) (the Java backend in C4 diagrams) · [`openapi/`](openapi/) (the API contract) · [`deploy/`](deploy/) · [`samples/`](samples/) (Java code) · [`UPDATES.md`](UPDATES.md) (what changed recently)
+
+---
+
+© OMyFish. All rights reserved. Published for review only; no license is granted to use, copy or redistribute its contents. Full source access on request: contact@omyfish.app
