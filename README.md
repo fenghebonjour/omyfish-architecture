@@ -14,7 +14,7 @@ The source is private until launch. This repository shows the decisions behind i
 
 ## How it's built
 
-One developer, with an AI pair (Claude Code) writing much of the code. Code is cheap now; my work is deciding what to build, what not to build, and whether the result is right:
+One developer, [Feng He](https://github.com/fenghebonjour), with an AI pair (Claude Code) writing much of the code. Code is cheap now; my work is deciding what to build, what not to build, and whether the result is right:
 
 - **A bug's cause is confirmed before it's fixed**, with logs or a failing test, never a guess.
 - **One change per pull request**, tests run before each one, reviewed and merged by me.
