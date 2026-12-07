@@ -2,15 +2,26 @@
 
 An iPhone app for anglers in Québec: **what's allowed today** where you are, **where** to fish from the bank or by boat, and **when**. French first. Launching at the fishing opener, May 2027. → <https://omyfish.app>
 
-The source is private until launch. This repository shows the decisions behind it.
+The app's source is private until launch. This repository shows the decisions behind it; the code in [`samples/`](samples/) is selected files copied unmodified from the Java services (as of 2026-11-19). Full source access on request: contact@omyfish.app
+
+**Start here:**
+1. [Case study 1](cases/rules-not-llm.md): where *not* to use an LLM.
+2. [`ARCHITECTURE.md`](ARCHITECTURE.md): the Java backend in C4 diagrams.
+3. [`openapi/`](openapi/): the API contract.
+
+## Live links
+
+- **Product page:** <https://omyfish.app> (pre-launch, launch planned May 2027)
+- **Live AI demo:** <https://huggingface.co/spaces/fenghebonjour/omyfish> (may take a minute to wake up if idle)
+- **Author:** <https://github.com/fenghebonjour>
 
 ## Three problems, and how they were solved
 
-| | Case | Shows |
-|---|---|---|
-| 1 | [The chatbot said "6 walleye" on a day walleye was closed](cases/rules-not-llm.md) | Where *not* to use an LLM: rules are computed by code, and the LLM only writes the prose |
-| 2 | ["No GPS signal" next to the blue dot](cases/stale-location-race.md) | Debugging a race: measure first, then prove the fix under the worst case |
-| 3 | [Not losing an event, in Java and in .NET](cases/outbox-java-dotnet.md) | One guarantee, two ecosystems: a hand-written outbox relay vs. MassTransit, and when to choose each |
+| | Problem | Decision | Result |
+|---|---|---|---|
+| 1 | [The chatbot said "6 walleye" on a day walleye was closed](cases/rules-not-llm.md) | Rules are computed by code; the LLM only writes tackle and technique answers | Even with correct facts the LLM dropped the closure in ~2 of 8 runs, so rules answers are now code-written, and "unknown" when the data can't answer |
+| 2 | ["No GPS signal" next to the blue dot](cases/stale-location-race.md) | Logs first: an older load landed last. Number the loads; only the latest may show its answer | With the race forced on every run, the card was right in 3 of 3 runs; about 25 lines plus a unit test |
+| 3 | [Not losing an event, in Java and in .NET](cases/outbox-java-dotnet.md) | The same transactional outbox, hand-written in Java and MassTransit in .NET | A rule for choosing: hand-written for one instance, the library for several; the .NET outbox is proven against real Postgres and RabbitMQ |
 
 ## How it's built
 

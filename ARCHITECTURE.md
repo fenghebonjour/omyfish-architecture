@@ -1,6 +1,6 @@
 # OMyFish Architecture
 
-This document describes the production system as built. Where something is a deliberate simplification, it's called out as one.
+This document describes the system as built; section 7 describes the planned launch deployment. Where something is a deliberate simplification, it's called out as one.
 
 ## 1. System context (C4 level 1)
 
@@ -22,7 +22,7 @@ flowchart LR
     omyfish <-->|checkout + webhooks| stripe
 ```
 
-Regulations are fetched live from the authoritative government sources rather than copied into a static dataset, so the app reflects the current rules.
+Catch limits and seasons come from the official per-zone regulation tables, parsed into a versioned snapshot per zone (source URLs and file hashes recorded) and refreshed each season. The live web page is not used as the source because it hides waterbody exceptions. Zone boundaries and consumption advisories are read live from the government services.
 
 ## 2. Containers (C4 level 2)
 
@@ -198,9 +198,9 @@ Schemas are versioned SQL migrations (Flyway), applied by each service on startu
 - **The AI service is not internet-facing.** Its LLM-backed endpoint is per-token billed, so keeping it behind the gateway is a cost control as well as a security one.
 - **Containers run as non-root.**
 
-## 7. Deployment
+## 7. Planned launch deployment
 
-Production runs on a single VPS with Docker Compose behind Caddy (automatic TLS). See [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml). For launch scale this is the right trade-off: one machine, one `docker compose pull && up -d`, nightly database dumps off-site, and no cluster to operate. Photos go to the hosting provider's managed S3-compatible storage rather than a self-hosted MinIO, since the services use a standard S3 client.
+At launch, production will run on a single VPS with Docker Compose behind Caddy (automatic TLS). See [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml). For launch scale this is the right trade-off: one machine, one `docker compose pull && up -d`, nightly database dumps off-site, and no cluster to operate. Photos will go to the hosting provider's managed S3-compatible storage rather than a self-hosted MinIO, since the services use a standard S3 client.
 
 **Path to Kubernetes.** The services are already stateless 12-factor containers with health endpoints, environment-only configuration and no shared local disk. Moving to Kubernetes is therefore a packaging change, not a redesign: one Deployment + Service per container, an Ingress replacing Caddy, managed Postgres/object storage instead of the stateful containers, and an HPA on species-service and the AI service, the two CPU-bound paths. Two components need work before running more than one replica:
 
@@ -216,8 +216,8 @@ Both are documented single-instance assumptions, not oversights.
 | Hexagonal per service | Layered MVC | The domain outlives its frameworks. Swapping RabbitMQ for Kafka or MinIO for S3 touches only adapters. |
 | Transactional outbox | Publish after commit; distributed transaction | The only option that's both atomic and broker-agnostic, at the cost of seconds of delivery latency |
 | Python AI service behind a Java backend | ML in the JVM | PyTorch has no JVM equivalent for this work. The HTTP boundary lets the model ship on its own cadence. |
-| Live government data for regulations | Scraped static dataset | Rules change every season, and a stale limit is worse than none |
-| Deterministic forecasting, LLM only for language | LLM-generated forecasts | The 6-factor Bite Score is explainable and testable. The LLM is confined to answering questions from retrieved, cited rules. |
+| Versioned snapshot of the official regulation tables | Live page lookup; hand-copied dataset | The live page hides waterbody exceptions; a parsed, hashed snapshot is complete, testable, and refreshed each season |
+| Deterministic forecasting, LLM only for language | LLM-generated forecasts | The 6-factor Bite Score is explainable and testable. Rules questions are answered by code; the LLM only writes tackle and technique answers ([case 1](cases/rules-not-llm.md)). |
 | Single VPS with Compose at launch | Kubernetes from day one | Operating cost matched to real load, with a clear migration path (section 7) |
 
 ## 9. Testing
