@@ -43,4 +43,4 @@ One developer, [Feng He](https://github.com/fenghebonjour), with an AI pair (Cla
 
 ---
 
-© OMyFish. All rights reserved. Published for review only; no license is granted to use, copy or redistribute its contents. Full source access on request: contact@omyfish.app
+© OMyFish. All rights reserved. Published for review only; no license is granted to use, copy or redistribute its contents.
