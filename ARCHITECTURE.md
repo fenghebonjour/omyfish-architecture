@@ -1,6 +1,6 @@
 # OMyFish Architecture
 
-This document describes the production system as built. Where something is a deliberate simplification, it's called out as one.
+This document describes the system as built; section 7 describes the planned launch deployment. Where something is a deliberate simplification, it's called out as one.
 
 ## 1. System context (C4 level 1)
 
@@ -198,9 +198,9 @@ Schemas are versioned SQL migrations (Flyway), applied by each service on startu
 - **The AI service is not internet-facing.** Its LLM-backed endpoint is per-token billed, so keeping it behind the gateway is a cost control as well as a security one.
 - **Containers run as non-root.**
 
-## 7. Deployment
+## 7. Planned launch deployment
 
-Production runs on a single VPS with Docker Compose behind Caddy (automatic TLS). See [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml). For launch scale this is the right trade-off: one machine, one `docker compose pull && up -d`, nightly database dumps off-site, and no cluster to operate. Photos go to the hosting provider's managed S3-compatible storage rather than a self-hosted MinIO, since the services use a standard S3 client.
+At launch, production will run on a single VPS with Docker Compose behind Caddy (automatic TLS). See [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml). For launch scale this is the right trade-off: one machine, one `docker compose pull && up -d`, nightly database dumps off-site, and no cluster to operate. Photos will go to the hosting provider's managed S3-compatible storage rather than a self-hosted MinIO, since the services use a standard S3 client.
 
 **Path to Kubernetes.** The services are already stateless 12-factor containers with health endpoints, environment-only configuration and no shared local disk. Moving to Kubernetes is therefore a packaging change, not a redesign: one Deployment + Service per container, an Ingress replacing Caddy, managed Postgres/object storage instead of the stateful containers, and an HPA on species-service and the AI service, the two CPU-bound paths. Two components need work before running more than one replica:
 
