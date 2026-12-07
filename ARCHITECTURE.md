@@ -217,7 +217,7 @@ Both are documented single-instance assumptions, not oversights.
 | Transactional outbox | Publish after commit; distributed transaction | The only option that's both atomic and broker-agnostic, at the cost of seconds of delivery latency |
 | Python AI service behind a Java backend | ML in the JVM | PyTorch has no JVM equivalent for this work. The HTTP boundary lets the model ship on its own cadence. |
 | Versioned snapshot of the official regulation tables | Live page lookup; hand-copied dataset | The live page hides waterbody exceptions; a parsed, hashed snapshot is complete, testable, and refreshed each season |
-| Deterministic forecasting, LLM only for language | LLM-generated forecasts | The 6-factor Bite Score is explainable and testable. The LLM is confined to answering questions from retrieved, cited rules. |
+| Deterministic forecasting, LLM only for language | LLM-generated forecasts | The 6-factor Bite Score is explainable and testable. Rules questions are answered by code; the LLM only writes tackle and technique answers ([case 1](cases/rules-not-llm.md)). |
 | Single VPS with Compose at launch | Kubernetes from day one | Operating cost matched to real load, with a clear migration path (section 7) |
 
 ## 9. Testing
