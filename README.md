@@ -4,6 +4,11 @@ An iPhone app for anglers in Québec: **what's allowed today** where you are, **
 
 The app's source is private until launch. This repository shows the decisions behind it; the code in [`samples/`](samples/) is selected files copied unmodified from the Java services (as of 2026-11-19). Source access available to employers on request: contact@omyfish.app
 
+**Start here:**
+1. [Case study 1](cases/rules-not-llm.md): where *not* to use an LLM.
+2. [`ARCHITECTURE.md`](ARCHITECTURE.md): the Java backend in C4 diagrams.
+3. [`openapi/`](openapi/): the API contract.
+
 ## Live links
 
 - **Product page:** <https://omyfish.app> (pre-launch, launch planned May 2027)
