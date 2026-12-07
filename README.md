@@ -2,7 +2,7 @@
 
 An iPhone app for anglers in Québec: **what's allowed today** where you are, **where** to fish from the bank or by boat, and **when**. French first. Launching at the fishing opener, May 2027. → <https://omyfish.app>
 
-The source is private until launch. This repository shows the decisions behind it.
+The app's source is private until launch. This repository shows the decisions behind it; the code in [`samples/`](samples/) is selected files copied unmodified from the Java services (as of 2026-11-19). Source access available to employers on request: contact@omyfish.app
 
 ## Live links
 
