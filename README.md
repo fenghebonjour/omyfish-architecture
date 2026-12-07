@@ -19,9 +19,9 @@ The app's source is private until launch. This repository shows the decisions be
 
 | | Problem | Decision | Result |
 |---|---|---|---|
-| 1 | [The chatbot said "6 walleye" on a day walleye was closed](cases/rules-not-llm.md) | Rules are computed by code; the LLM only writes tackle and technique answers | Even with correct facts the LLM dropped the closure in ~2 of 8 runs, so rules answers are now code-written, and "unknown" when the data can't answer |
+| 1 | [The chatbot said "6 walleye" on a day walleye was closed](cases/rules-not-llm.md) | Rules are answered by code, because even with correct facts the LLM dropped the closure in about 2 of 8 live runs; the LLM keeps tackle and technique questions | Questions on limits, seasons and legality get a code-written card: open, closed (with the day it reopens), or "unknown", never a guess. Each of the 5 causes has its own regression test |
 | 2 | ["No GPS signal" next to the blue dot](cases/stale-location-race.md) | Logs first: an older load landed last. Number the loads; only the latest may show its answer | With the race forced on every run, the card was right in 3 of 3 runs; about 25 lines plus a unit test |
-| 3 | [Not losing an event, in Java and in .NET](cases/outbox-java-dotnet.md) | The same transactional outbox, hand-written in Java and MassTransit in .NET | A rule for choosing: hand-written for one instance, the library for several; the .NET outbox is proven against real Postgres and RabbitMQ |
+| 3 | [Not losing an event, in Java and in .NET](cases/outbox-java-dotnet.md) | The same transactional outbox, hand-written in Java and MassTransit in .NET | Java: about 100 lines of ours, single instance only. .NET: about 10 lines, safe with several instances. An end-to-end test against real Postgres and RabbitMQ proves the .NET outbox drains |
 
 ## How it's built
 
