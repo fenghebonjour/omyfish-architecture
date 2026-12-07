@@ -1,6 +1,6 @@
 # Code samples
 
-Unmodified production code from the Java services, except that comments pointing at internal documents were removed. Package names are kept so the layout is visible.
+Selected files copied unmodified from the private Java services as of 2026-11-19, except that comments pointing at internal documents were removed. The code has grown since. Package names are kept so the layout is visible.
 
 ## `hexagonal/`: ports, use case and wiring (observation-service)
 
