@@ -1,6 +1,6 @@
 # OMyFish Architecture
 
-This document describes the system as built; section 7 describes the planned launch deployment. Where something is a deliberate simplification, it's called out as one.
+This document describes the system as built, updated 2026-12-18. Parts of it run only in the full development stack (the shop, Kafka, Redis, the web client): section 7 says what serves the iPhone app. Where something is a deliberate simplification, it's called out as one.
 
 ## 1. System context (C4 level 1)
 
@@ -8,7 +8,7 @@ This document describes the system as built; section 7 describes the planned lau
 flowchart LR
     angler(["Angler<br/>iOS app / web browser"])
     omyfish["OMyFish platform<br/>forecasts · species ID · catch log ·<br/>regulations · tackle shop"]
-    weather["Weather providers<br/>Visual Crossing, Open-Meteo fallback"]
+    weather["Weather providers<br/>Visual Crossing, Environment Canada"]
     tides["NOAA CO-OPS<br/>tide stations"]
     gov["Quebec government sources<br/>fishing-zone layer, catch limits,<br/>fish consumption dataset"]
     llm["Groq API<br/>LLM inference"]
@@ -38,9 +38,9 @@ flowchart TB
     subgraph services["Domain services (Java 21 / Spring Boot 3)"]
         idn["identity-service<br/>accounts · JWT · subscriptions · billing"]
         spc["species-service<br/>species catalog · AI orchestration"]
-        obs["observation-service<br/>catch log · PostGIS · GeoJSON"]
+        obs["observation-service<br/>catch log · trips · spots · PostGIS"]
         ntf["notification-service<br/>event consumers · inbox API"]
-        shp["shop-service<br/>catalog · cart · checkout · orders"]
+        shp["shop-service (not in production)<br/>catalog · cart · checkout · orders"]
     end
 
     ai["ai-service (Python / FastAPI)<br/>species ID · Bite Score · regulations Q&A<br/>internal only"]
@@ -62,8 +62,6 @@ flowchart TB
     ntf --> pg
     shp --> pg
     spc --> mongo
-    spc --> s3
-    obs --> s3
     shp --> s3
     shp --> redis
     spc -- FishIdentified --> rmq
@@ -76,10 +74,10 @@ flowchart TB
 
 | Container | Responsibility |
 |---|---|
-| **api-gateway** | Single public entry point. Validates the JWT, then forwards the caller's identity to downstream services as `X-User-Id` / `X-User-Email` / `X-User-Role` headers. It first strips any such headers the client sent, so identity can't be spoofed. Per-IP rate limits on the expensive routes (species ID, forecasts, payment calls). |
+| **api-gateway** | Single public entry point. Validates the JWT, then forwards the caller's identity to downstream services as `X-User-Id` / `X-User-Email` / `X-User-Role` headers. It first strips any such headers the client sent, so identity can't be spoofed. Rate limits per signed-in user, else per phone address, on the expensive routes (species ID, forecasts, rules questions) and on the public map. |
 | **identity-service** | Registration, login, refresh tokens, API keys, subscription lifecycle (trial → active → past-due/canceled), Stripe webhooks with event de-duplication. |
-| **species-service** | Species catalog (MongoDB). Orchestrates the AI service for identification, Bite Score forecasts and regulation lookups. Stores uploaded images. Publishes `FishIdentified`. |
-| **observation-service** | The catch log: create/list/delete observations, PostGIS location column with a GIST index, radius search (`ST_DWithin`), public GeoJSON feed. Publishes `ObservationCreated` through a transactional outbox. |
+| **species-service** | Species catalog (MongoDB). Orchestrates the AI service for identification, Bite Score forecasts and regulation lookups. Keeps no photo: an image sent for identification is dropped once it's classified. Publishes `FishIdentified`. |
+| **observation-service** | The catch log: create/list/delete observations, PostGIS location column with a GIST index. Every catch is private to its owner; the early public GeoJSON feed was removed for that reason. Also trips, built automatically from catches close in time and place, a small thumbnail per catch, anglers' reviews of public spots (only totals are public), and private spots sealed with AES-256-GCM. Publishes `ObservationCreated` through a transactional outbox. |
 | **notification-service** | Consumes domain events and turns them into a per-user notification inbox (`GET /api/v1/notifications`, `PUT /{id}/read`). |
 | **shop-service** | Product catalog (Redis + in-process cache, read/write datasource routing), carts for both guests and signed-in users, Stripe checkout, orders and returns. Order events go to Kafka for an ordered, replayable ledger. |
 | **ai-service** | The ML and forecasting domain. Never exposed publicly: it's reached only through species-service, so authentication, entitlements and rate limits are enforced in one place. |
@@ -147,13 +145,12 @@ sequenceDiagram
     GW->>SP: forward + X-User-Id
     SP->>AI: classify image
     AI-->>SP: top-K species + confidence
-    SP->>SP: store image, get imageStorageKey
     SP--)MQ: FishIdentified
-    SP-->>App: predictions + imageStorageKey
+    SP-->>App: predictions (the photo is not kept)
 
-    App->>GW: POST /api/v1/observations {species, lat/lon, imageStorageKey}
+    App->>GW: POST /api/v1/observations {species, lat/lon, thumbnail}
     GW->>OB: forward + X-User-Id
-    OB->>DB: BEGIN, insert observation, insert outbox row, COMMIT
+    OB->>DB: BEGIN, insert observation + thumbnail, insert outbox row, COMMIT
     OB-->>App: 201 Created
     loop every 5 s
         OB->>DB: read unpublished outbox rows
@@ -165,7 +162,7 @@ sequenceDiagram
     NT->>DB: insert notification
 ```
 
-Image upload is two-step by design. The photo is stored once at identification time, and the observation references it by key, so saving a catch never re-uploads the image.
+The full photo never stays on the server. The phone makes a small thumbnail with no metadata and sends it only when the angler saves the catch; it's deleted with the catch or the account. An earlier version stored the photo at identification time and referenced it by key: simpler, but it kept photos nobody had asked to keep.
 
 **Delivery guarantees:**
 
@@ -185,7 +182,7 @@ Image upload is two-step by design. The photo is stored once at identification t
 |---|---|---|
 | PostgreSQL + PostGIS | identity, observation, notification, shop | Relational integrity; `GEOMETRY(Point, 4326)` with a GIST index for spatial queries |
 | MongoDB | species | Read-mostly, flexible-schema reference data with no relational needs |
-| MinIO / S3 | species, observation, shop | Images, addressed by storage key |
+| MinIO / S3 | shop | Product images, addressed by storage key. Catch thumbnails are small enough to live in PostgreSQL and be deleted with their catch |
 | Redis | shop | Shared second-level catalog cache in front of the in-process cache |
 
 Schemas are versioned SQL migrations (Flyway), applied by each service on startup.
@@ -194,15 +191,18 @@ Schemas are versioned SQL migrations (Flyway), applied by each service on startu
 
 - **Authentication:** HMAC-signed JWT access tokens plus refresh tokens. The auth response is `{token, refreshToken, userId, email, role}`.
 - **Trust boundary at the gateway.** Downstream services read identity only from gateway-set headers. The gateway deletes client-supplied identity headers before setting its own, including on routes that also allow anonymous access (guest checkout).
-- **Rate limiting** per IP on the costly routes: species ID 10/min, forecasts 30/min, payment-method and checkout calls 5/min. This is a fixed window, held in memory.
+- **Rate limiting** per signed-in user, else per phone address: species ID 10/min, forecasts 30/min, rules questions 5/min, the public map 60/min plus a daily cap. Fixed windows, held in memory.
+- **The public map can't be copied in one go:** exact positions only at city scale, counts when zoomed out.
 - **The AI service is not internet-facing.** Its LLM-backed endpoint is per-token billed, so keeping it behind the gateway is a cost control as well as a security one.
 - **Containers run as non-root.**
 
-## 7. Planned launch deployment
+## 7. Deployment
 
-At launch, production will run on a single VPS with Docker Compose behind Caddy (automatic TLS). See [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml). For launch scale this is the right trade-off: one machine, one `docker compose pull && up -d`, nightly database dumps off-site, and no cluster to operate. Photos will go to the hosting provider's managed S3-compatible storage rather than a self-hosted MinIO, since the services use a standard S3 client.
+Since December 2026 the app's backend runs on a single server with Docker Compose: the gateway, the identity, species, observation and notification services, the AI service, PostgreSQL, MongoDB and RabbitMQ. The shop, Kafka, Redis and the web client are left out, because the app doesn't use them. For launch scale this is the right trade-off: one machine, no cluster to operate. Merging to `main` deploys it once the tests have passed, with a health check and an automatic rollback. Backups are encrypted, run every night with a copy kept elsewhere, and a restore has been tested.
 
-**Path to Kubernetes.** The services are already stateless 12-factor containers with health endpoints, environment-only configuration and no shared local disk. Moving to Kubernetes is therefore a packaging change, not a redesign: one Deployment + Service per container, an Ingress replacing Caddy, managed Postgres/object storage instead of the stateful containers, and an HPA on species-service and the AI service, the two CPU-bound paths. Two components need work before running more than one replica:
+[`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) is the plan published in November 2026 (Caddy for TLS); it's kept as an example and isn't the file in use.
+
+**Path to Kubernetes.** The services are already stateless 12-factor containers with health endpoints, environment-only configuration and no shared local disk. Moving to Kubernetes is therefore a packaging change, not a redesign: one Deployment + Service per container, an Ingress for TLS, managed Postgres/object storage instead of the stateful containers, and an HPA on species-service and the AI service, the two CPU-bound paths. Two components need work before running more than one replica:
 
 - the gateway's rate limiter is in-memory, so it moves to Redis;
 - the outbox relay has no claim/lock step, so it needs `SELECT … FOR UPDATE SKIP LOCKED` or a leader lock.
