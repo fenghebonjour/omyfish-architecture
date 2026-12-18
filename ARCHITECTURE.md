@@ -22,7 +22,7 @@ flowchart LR
     omyfish <-->|checkout + webhooks| stripe
 ```
 
-Catch limits and seasons come from the official per-zone regulation tables, parsed into a versioned snapshot per zone (source URLs and file hashes recorded) and refreshed each season. The live web page is not used as the source because it hides waterbody exceptions. Zone boundaries and consumption advisories are read live from the government services.
+Catch limits and seasons come from the official per-zone regulation tables, parsed into a versioned snapshot per zone (source URLs and file hashes recorded) and refreshed each season. The live web page is not used as the source because it hides waterbody exceptions. Zone boundaries also come from a stored copy of the official layer, refreshed each spring. Consumption advisories are read live from the government service.
 
 ## 2. Containers (C4 level 2)
 
@@ -80,7 +80,7 @@ flowchart TB
 | **observation-service** | The catch log: create/list/delete observations, PostGIS location column with a GIST index. Every catch is private to its owner; the early public GeoJSON feed was removed for that reason. Also trips, built automatically from catches close in time and place, a small thumbnail per catch, anglers' reviews of public spots (only totals are public), and private spots sealed with AES-256-GCM. Publishes `ObservationCreated` through a transactional outbox. |
 | **notification-service** | Consumes domain events and turns them into a per-user notification inbox (`GET /api/v1/notifications`, `PUT /{id}/read`). |
 | **shop-service** | Product catalog (Redis + in-process cache, read/write datasource routing), carts for both guests and signed-in users, Stripe checkout, orders and returns. Order events go to Kafka for an ordered, replayable ledger. |
-| **ai-service** | The ML and forecasting domain. Never exposed publicly: it's reached only through species-service, so authentication, entitlements and rate limits are enforced in one place. |
+| **ai-service** | The ML and forecasting domain. Never exposed publicly: it's reached only through species-service and observation-service, behind the gateway, so authentication, entitlements and rate limits are enforced in one place. |
 
 ## 3. Inside a service: hexagonal architecture (C4 level 3)
 
