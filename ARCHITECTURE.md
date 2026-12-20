@@ -74,7 +74,7 @@ flowchart TB
 
 | Container | Responsibility |
 |---|---|
-| **api-gateway** | Single public entry point. Validates the JWT, then forwards the caller's identity to downstream services as `X-User-Id` / `X-User-Email` / `X-User-Role` headers. It first strips any such headers the client sent, so identity can't be spoofed. Rate limits per signed-in user, else per phone address, on the expensive routes (species ID, forecasts, rules questions) and on the public map. |
+| **api-gateway** | Single public entry point. Validates the JWT, then forwards the caller's identity to downstream services as `X-User-Id` / `X-User-Email` / `X-User-Role` headers. It first strips any such headers the client sent, so identity can't be spoofed. Rate limits per signed-in user, else per phone address, on the expensive routes (species ID, forecasts, rules questions) and on the public map; login and registration are limited per address. |
 | **identity-service** | Registration, login, refresh tokens, API keys, subscription lifecycle (trial → active → past-due/canceled), Stripe webhooks with event de-duplication. |
 | **species-service** | Species catalog (MongoDB). Orchestrates the AI service for identification, Bite Score forecasts and regulation lookups. Keeps no photo: an image sent for identification is dropped once it's classified. Publishes `FishIdentified`. |
 | **observation-service** | The catch log: create/list/delete observations, PostGIS location column with a GIST index. Every catch is private to its owner; the early public GeoJSON feed was removed for that reason. Also trips, built automatically from catches close in time and place, a small thumbnail per catch, anglers' reviews of public spots (only totals are public), and private spots sealed with AES-256-GCM. Publishes `ObservationCreated` through a transactional outbox. |
@@ -191,7 +191,7 @@ Schemas are versioned SQL migrations (Flyway), applied by each service on startu
 
 - **Authentication:** HMAC-signed JWT access tokens plus refresh tokens. The auth response is `{token, refreshToken, userId, email, role}`.
 - **Trust boundary at the gateway.** Downstream services read identity only from gateway-set headers. The gateway deletes client-supplied identity headers before setting its own, including on routes that also allow anonymous access (guest checkout).
-- **Rate limiting** per signed-in user, else per phone address: species ID 10/min, forecasts 30/min, rules questions 5/min, the public map 60/min plus a daily cap. Fixed windows, held in memory.
+- **Rate limiting** per signed-in user, else per phone address: species ID 10/min, forecasts 30/min, rules questions 5/min, the public map 60/min plus a daily cap. Login and registration are limited too, always per address. Fixed windows, held in memory.
 - **The public map can't be copied in one go:** exact positions only at city scale, counts when zoomed out.
 - **The AI service is not internet-facing.** Its LLM-backed endpoint is per-token billed, so keeping it behind the gateway is a cost control as well as a security one.
 - **Containers run as non-root.**
