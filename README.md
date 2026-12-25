@@ -12,7 +12,6 @@ The app's source is private until launch. This repository shows the decisions be
 ## Live links
 
 - **Product page:** <https://omyfish.app> (pre-launch, launch planned May 2027)
-- **Live AI demo:** <https://huggingface.co/spaces/fenghebonjour/omyfish> (may take a minute to wake up if idle)
 - **Author:** <https://github.com/fenghebonjour>
 
 ## Three problems, and how they were solved
